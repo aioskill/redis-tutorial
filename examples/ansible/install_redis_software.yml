@@ -1,0 +1,245 @@
+---
+- name: Bootstrap Python for Ansible modules
+  hosts: redis_software_nodes
+  become: false
+  gather_facts: false
+
+  tasks:
+    - name: Install Python 3.9 if it is missing
+      ansible.builtin.raw: |
+        sudo -n bash -lc '
+          if ! command -v python3.9 >/dev/null 2>&1; then
+            dnf -y install python39
+          fi
+        '
+      changed_when: false
+
+- name: Install Redis Software on classroom nodes
+  hosts: redis_software_nodes
+  become: false
+  gather_facts: true
+  vars:
+    ansible_python_interpreter: /usr/bin/python3.9
+    redis_software_tarball_src: /app/dump/downloads/redislabs-8.0.20-19-rhel8-x86_64.tar
+    redis_software_tarball_name: redislabs-8.0.20-19-rhel8-x86_64.tar
+    redis_software_extract_dir: redislabs-8.0.20-19-rhel8-x86_64
+    redis_software_stage_dir: /var/tmp/redis-software-install
+    redis_software_answer_file: install-answers.txt
+    redis_software_install_dir_override: ""
+    redis_software_config_dir_override: ""
+    redis_software_var_dir_override: ""
+
+  pre_tasks:
+    - name: Verify the node is CentOS/RHEL 8 compatible
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "RedHat"
+          - ansible_distribution_major_version == "8"
+        fail_msg: "Redis Software classroom nodes must be CentOS/RHEL 8 compatible."
+
+    - name: Show CPU and memory for the install precheck
+      ansible.builtin.debug:
+        msg:
+          - "Host: {{ inventory_hostname }}"
+          - "CPU vCPUs: {{ ansible_processor_vcpus | default('unknown') }}"
+          - "Memory MB: {{ ansible_memtotal_mb | default('unknown') }}"
+
+    - name: Check whether swap is enabled
+      ansible.builtin.command: swapon --show
+      register: redis_software_swap_check
+      changed_when: false
+
+    - name: Disable swap if it is enabled
+      ansible.builtin.command: sudo -n swapoff -a
+      when: redis_software_swap_check.stdout | trim | length > 0
+      changed_when: true
+
+    - name: Stop any pre-existing Redis service if it is present
+      ansible.builtin.command: sudo -n systemctl stop redis
+      changed_when: false
+      failed_when: false
+
+    - name: Disable any pre-existing Redis service if it is present
+      ansible.builtin.command: sudo -n systemctl disable redis
+      changed_when: false
+      failed_when: false
+
+    - name: Remove any pre-existing Redis package if present
+      ansible.builtin.command: sudo -n yum remove -y redis
+      register: redis_software_remove_redis
+      changed_when: "'No Packages marked for removal' not in (redis_software_remove_redis.stdout | default(''))"
+      failed_when: false
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Check whether Redis Software command-line binaries already exist
+      ansible.builtin.command: sudo -n test -x /opt/redislabs/bin/redis-cli
+      register: redis_software_cli_stat
+      changed_when: false
+      failed_when: false
+
+    - name: Check whether the Redis Software environment file already exists
+      ansible.builtin.command: sudo -n test -f /etc/opt/redislabs/redislabs_env_config.sh
+      register: redis_software_envcfg_stat
+      changed_when: false
+      failed_when: false
+
+    - name: Remove stale partial Redis Software state when the env config exists but the CLI does not
+      ansible.builtin.shell: |
+        sudo -n yum remove -y redislabs || true
+        sudo -n rm -rf /opt/redislabs /etc/opt/redislabs /var/opt/redislabs /lib/systemd/system/rlec_supervisor.service
+      when:
+        - redis_software_envcfg_stat.rc == 0
+        - redis_software_cli_stat.rc != 0
+      changed_when: true
+
+  tasks:
+    - name: Ensure staging directory exists
+      ansible.builtin.file:
+        path: "{{ redis_software_stage_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy Redis Software tarball to the node
+      ansible.builtin.copy:
+        src: "{{ redis_software_tarball_src }}"
+        dest: "{{ redis_software_stage_dir }}/{{ redis_software_tarball_name }}"
+        mode: "0644"
+
+    - name: Extract Redis Software installation files
+      ansible.builtin.unarchive:
+        src: "{{ redis_software_stage_dir }}/{{ redis_software_tarball_name }}"
+        dest: "{{ redis_software_stage_dir }}"
+        remote_src: true
+        creates: "{{ redis_software_stage_dir }}/{{ redis_software_extract_dir }}/install.sh"
+
+    - name: Find the Redis Software install.sh path
+      ansible.builtin.find:
+        paths: "{{ redis_software_stage_dir }}"
+        patterns: install.sh
+        file_type: file
+        recurse: true
+      register: redis_software_install_files
+
+    - name: Set the Redis Software install directory
+      ansible.builtin.set_fact:
+        redis_software_install_dir: "{{ redis_software_install_files.files[0].path | dirname }}"
+      when: redis_software_install_files.matched | int > 0
+
+    - name: Fail if the Redis Software install directory cannot be located
+      ansible.builtin.fail:
+        msg: "Could not locate install.sh under {{ redis_software_stage_dir }} after extraction."
+      when: redis_software_install_dir is not defined
+
+    - name: Write unattended install answer file
+      ansible.builtin.copy:
+        dest: "{{ redis_software_stage_dir }}/{{ redis_software_answer_file }}"
+        mode: "0644"
+        content: |
+          ignore_swap=no
+          systune=yes
+          ntp=no
+          firewall=no
+          rlcheck=no
+          ignore_existing_osuser_osgroup=yes
+          update_env_path=yes
+          ignore_master_version=no
+
+    - name: Run Redis Software installer
+      ansible.builtin.shell: |
+        sudo -n bash -lc 'cd {{ redis_software_install_dir }} && umask 022 && ./install.sh{% if redis_software_install_dir_override | length > 0 %} --install-dir {{ redis_software_install_dir_override }}{% endif %}{% if redis_software_config_dir_override | length > 0 %} --config-dir {{ redis_software_config_dir_override }}{% endif %}{% if redis_software_var_dir_override | length > 0 %} --var-dir {{ redis_software_var_dir_override }}{% endif %} -c {{ redis_software_stage_dir }}/{{ redis_software_answer_file }}'
+      args:
+        creates: /opt/redislabs/bin/redis-cli
+      when: redis_software_cli_stat.rc != 0
+      register: redis_software_install_result
+      failed_when: false
+
+    - name: Fail if the Redis Software installer did not complete successfully
+      ansible.builtin.fail:
+        msg: |
+          Redis Software installer did not complete successfully.
+          Return code: {{ redis_software_install_result.rc }}
+          Last output:
+          {{ (redis_software_install_result.stdout_lines | default([]))[-20:] | join('\n') }}
+      when:
+        - redis_software_cli_stat.rc != 0
+        - redis_software_install_result.rc != 0
+        - "'Installation complete.' not in (redis_software_install_result.stdout | default(''))"
+
+    - name: Confirm the Redis Software command-line binaries exist
+      ansible.builtin.command: sudo -n bash -lc 'test -x /opt/redislabs/bin/redis-cli && test -x /opt/redislabs/bin/rladmin'
+      register: redis_software_binary_stats
+      changed_when: false
+      failed_when: false
+
+    - name: Fail if a required Redis Software binary is missing
+      ansible.builtin.fail:
+        msg: "Required Redis Software binaries are missing under /opt/redislabs/bin."
+      when: redis_software_binary_stats.rc != 0
+
+    - name: Verify Redis Software binaries
+      ansible.builtin.command: sudo -n /opt/redislabs/bin/redis-cli --version
+      register: redis_software_rediscli_version
+      changed_when: false
+
+    - name: Show redis-cli version
+      ansible.builtin.debug:
+        var: redis_software_rediscli_version.stdout
+
+    - name: Install system-wide command symlinks for Redis Software tools
+      ansible.builtin.shell: |
+        sudo -n ln -sf /opt/redislabs/bin/redis-cli /usr/local/bin/redis-cli
+        sudo -n ln -sf /opt/redislabs/bin/rladmin /usr/local/bin/rladmin
+      changed_when: true
+
+    - name: Install LDAP client utilities
+      ansible.builtin.raw: |
+        sudo -n bash -lc '
+          if ! command -v ldapwhoami >/dev/null 2>&1; then
+            dnf -y install openldap-clients
+          fi
+        '
+      changed_when: false
+
+    - name: Copy the LDAP lab helper to the aio home directory
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/{{ item }}"
+        dest: "/home/{{ ansible_user | default('aio') }}/{{ item }}"
+        mode: "0755"
+      loop:
+        - ldap.py
+
+    - name: Add the remote user to the Redis Software group
+      ansible.builtin.command: sudo -n usermod -aG redislabs {{ ansible_user | default('aio') }}
+      changed_when: true
+
+    - name: Add Redis Software binaries to the system-wide PATH
+      ansible.builtin.shell: |
+        sudo -n tee /etc/profile.d/redislabs-path.sh >/dev/null <<'EOF'
+        # Redis Software command-line utilities
+        export PATH=/opt/redislabs/bin:$PATH
+        EOF
+        sudo -n chmod 0644 /etc/profile.d/redislabs-path.sh
+      changed_when: true
+
+    - name: Open Cluster Manager UI port if firewalld is running
+      ansible.builtin.command: sudo -n firewall-cmd --permanent --add-port=8443/tcp
+      when:
+        - "'firewalld.service' in ansible_facts.services"
+        - ansible_facts.services['firewalld.service'].state == 'running'
+      changed_when: true
+
+    - name: Open Redis Enterprise metrics port if firewalld is running
+      ansible.builtin.command: sudo -n firewall-cmd --permanent --add-port=8070/tcp
+      when:
+        - "'firewalld.service' in ansible_facts.services"
+        - ansible_facts.services['firewalld.service'].state == 'running'
+      changed_when: true
+
+    - name: Reload firewalld if it is running
+      ansible.builtin.command: sudo -n firewall-cmd --reload
+      when:
+        - "'firewalld.service' in ansible_facts.services"
+        - ansible_facts.services['firewalld.service'].state == 'running'
+      changed_when: true

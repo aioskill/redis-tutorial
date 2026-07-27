@@ -1,0 +1,76 @@
+---
+- name: Bootstrap Python for Ansible modules
+  hosts: redis_software_nodes
+  become: false
+  gather_facts: false
+
+  tasks:
+    - name: Install Python 3.9 if it is missing
+      ansible.builtin.raw: |
+        sudo -n bash -lc '
+          if ! command -v python3.9 >/dev/null 2>&1; then
+            dnf -y install python39
+          fi
+        '
+      changed_when: false
+
+- name: Uninstall Redis Software completely from classroom nodes
+  hosts: redis_software_nodes
+  become: false
+  gather_facts: true
+  vars:
+    ansible_python_interpreter: /usr/bin/python3.9
+    redis_software_cleanup_paths:
+      - /opt/redislabs
+      - /etc/opt/redislabs
+      - /var/opt/redislabs
+
+  tasks:
+    - name: Stop Redis Software services if present
+      ansible.builtin.command: sudo -n systemctl stop rlec_supervisor
+      changed_when: false
+      failed_when: false
+
+    - name: Disable Redis Software services if present
+      ansible.builtin.command: sudo -n systemctl disable rlec_supervisor
+      changed_when: false
+      failed_when: false
+
+    - name: Remove the Redis Software package
+      ansible.builtin.command: sudo -n yum remove -y redislabs
+      register: redis_software_remove_pkg
+      changed_when: "'No Packages marked for removal' not in (redis_software_remove_pkg.stdout | default(''))"
+      failed_when: false
+
+    - name: Remove leftover Redis Software directories
+      ansible.builtin.command: sudo -n rm -rf {{ item }}
+      loop: "{{ redis_software_cleanup_paths }}"
+      changed_when: true
+
+    - name: Remove system-wide Redis Software command symlinks
+      ansible.builtin.command: sudo -n rm -f {{ item }}
+      loop:
+        - /usr/local/bin/redis-cli
+        - /usr/local/bin/rladmin
+      changed_when: true
+
+    - name: Remove Redis Software PATH profile file
+      ansible.builtin.command: sudo -n rm -f /etc/profile.d/redislabs-path.sh
+      changed_when: true
+
+    - name: Remove the remote user from the Redis Software group if present
+      ansible.builtin.command: sudo -n gpasswd -d {{ ansible_user | default('aio') }} redislabs
+      changed_when: true
+      failed_when: false
+
+    - name: Remove leftover Redis Software users and groups if they remain
+      ansible.builtin.command: sudo -n bash -lc 'id redislabs >/dev/null 2>&1 && userdel -r redislabs || true'
+      changed_when: true
+
+    - name: Remove leftover Redis Software group if it remains
+      ansible.builtin.command: sudo -n bash -lc 'getent group redislabs >/dev/null 2>&1 && groupdel redislabs || true'
+      changed_when: true
+
+    - name: Verify the uninstall completed
+      ansible.builtin.command: sudo -n bash -lc 'test ! -d /opt/redislabs && test ! -d /etc/opt/redislabs && test ! -d /var/opt/redislabs'
+      changed_when: false

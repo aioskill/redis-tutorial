@@ -1,0 +1,20 @@
+---
+  instances: 4
+  username: aio
+  provider: virtualbox
+  name_prefix: ca0
+  domain: einext.com
+  subnet_prefix: 192.168.123.
+  host_ip_start: 11
+  storage_devices: 1
+  disk_size: 107374182400
+  memory: 6192
+  cpus: 4
+  network_interface:
+  private_network: true
+  box_version:
+  box: generic/centos8
+  bootstrap_script: bootstrap-centos.sh
+  #box: generic/ubuntu2004
+  #bootstrap_script: bootstrap-ubuntu.sh
+...

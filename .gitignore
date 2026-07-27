@@ -1,0 +1,22 @@
+# Local virtual environments
+.venv/
+venv/
+.vagrant
+.codex
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# macOS and editor noise
+.DS_Store
+.vscode/
+.idea/
+
+# Logs and local temp files
+*.log
+*.tmp
+*.swp
+venv
+.ipynb_checkpoints

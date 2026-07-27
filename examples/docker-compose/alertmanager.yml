@@ -1,0 +1,19 @@
+global:
+  smtp_smarthost: smtp.example.com:587
+  smtp_from: redis-alerts@example.com
+  smtp_auth_username: redis-alerts@example.com
+  smtp_auth_password: CHANGE_ME
+  smtp_require_tls: true
+
+route:
+  receiver: email-team
+  group_by: ['alertname', 'cluster', 'db']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: email-team
+    email_configs:
+      - to: sre@example.com
+        send_resolved: true

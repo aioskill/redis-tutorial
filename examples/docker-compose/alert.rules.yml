@@ -1,0 +1,38 @@
+groups:
+  - name: redis-alerts
+    rules:
+      - alert: RedisHighMemoryUsage
+        expr: sum by (db) (redis_server_used_memory{job="redis",role="master"}) / sum by (db) (redis_server_maxmemory{job="redis",role="master"}) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis memory usage is above 80%"
+          description: "Redis is approaching memory pressure and should be reviewed."
+
+      - alert: RedisCriticalMemoryUsage
+        expr: sum by (db) (redis_server_used_memory{job="redis",role="master"}) / sum by (db) (redis_server_maxmemory{job="redis",role="master"}) > 0.90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis memory usage is above 90%"
+          description: "Redis is close to eviction or write-rejection risk."
+
+      - alert: RedisReplicaDown
+        expr: min by (db, instance) (redis_server_master_link_status{job="redis"}) < 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis primary has lost replica connectivity"
+          description: "Replication is unhealthy and redundancy is reduced."
+
+      - alert: RedisExporterDown
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis exporter is down"
+          description: "Prometheus cannot scrape metrics from one of the Redis nodes."

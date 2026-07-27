@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">Redis Cluster Scale Out by Adding a New Shard</title>
+  <desc id="desc">A diagram showing an existing Redis cluster with two primary shards and two replica shards being expanded to three primary shards and three replica shards through slot redistribution.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="primaryFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+    <linearGradient id="replicaFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="newPrimaryFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="newReplicaFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.15"/>
+    </filter>
+    <marker id="arrowGreen" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#059669"/>
+    </marker>
+    <marker id="arrowGray" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#64748b"/>
+    </marker>
+    <style>
+      .label { font-family: Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 15px; fill: #475569; }
+      .nodeTitle { font-size: 20px; font-weight: 700; fill: #ffffff; }
+      .nodeText { font-size: 14px; fill: rgba(255,255,255,0.95); }
+      .section { font-size: 18px; font-weight: 700; fill: #334155; }
+      .small { font-size: 14px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="760" fill="url(#bg)"/>
+
+  <text x="640" y="58" text-anchor="middle" class="label title">Redis Cluster Scale-Out: Add a New Shard</text>
+  <text x="640" y="88" text-anchor="middle" class="label subtitle">Existing two-shard cluster expands to three shards by adding a new primary, a new replica, and redistributing hash slots</text>
+
+  <text x="275" y="145" text-anchor="middle" class="label section">Existing Cluster</text>
+  <text x="980" y="145" text-anchor="middle" class="label section">After Scale-Out</text>
+
+  <g filter="url(#shadow)">
+    <rect x="70" y="190" rx="22" ry="22" width="220" height="140" fill="url(#primaryFill)"/>
+    <text x="180" y="232" text-anchor="middle" class="label nodeTitle">Primary 1</text>
+    <text x="180" y="260" text-anchor="middle" class="label nodeText">Shard A</text>
+    <text x="180" y="286" text-anchor="middle" class="label nodeText">Slots 0 - 8191</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="70" y="380" rx="22" ry="22" width="220" height="140" fill="url(#primaryFill)"/>
+    <text x="180" y="422" text-anchor="middle" class="label nodeTitle">Primary 2</text>
+    <text x="180" y="450" text-anchor="middle" class="label nodeText">Shard B</text>
+    <text x="180" y="476" text-anchor="middle" class="label nodeText">Slots 8192 - 16383</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="350" y="190" rx="22" ry="22" width="220" height="140" fill="url(#replicaFill)"/>
+    <text x="460" y="232" text-anchor="middle" class="label nodeTitle">Replica 1</text>
+    <text x="460" y="260" text-anchor="middle" class="label nodeText">Follows Primary 1</text>
+    <text x="460" y="286" text-anchor="middle" class="label nodeText">Failover protection</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="350" y="380" rx="22" ry="22" width="220" height="140" fill="url(#replicaFill)"/>
+    <text x="460" y="422" text-anchor="middle" class="label nodeTitle">Replica 2</text>
+    <text x="460" y="450" text-anchor="middle" class="label nodeText">Follows Primary 2</text>
+    <text x="460" y="476" text-anchor="middle" class="label nodeText">Failover protection</text>
+  </g>
+
+  <path d="M290 260 C315 260, 325 260, 350 260" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+  <path d="M290 450 C315 450, 325 450, 350 450" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="760" y="170" rx="22" ry="22" width="180" height="120" fill="url(#primaryFill)"/>
+    <text x="850" y="208" text-anchor="middle" class="label nodeTitle">Primary 1</text>
+    <text x="850" y="234" text-anchor="middle" class="label nodeText">Reduced slot range</text>
+    <text x="850" y="258" text-anchor="middle" class="label nodeText">Shares load</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="1000" y="170" rx="22" ry="22" width="180" height="120" fill="url(#replicaFill)"/>
+    <text x="1090" y="208" text-anchor="middle" class="label nodeTitle">Replica 1</text>
+    <text x="1090" y="234" text-anchor="middle" class="label nodeText">Follows Primary 1</text>
+    <text x="1090" y="258" text-anchor="middle" class="label nodeText">Healthy sync</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="760" y="320" rx="22" ry="22" width="180" height="120" fill="url(#primaryFill)"/>
+    <text x="850" y="358" text-anchor="middle" class="label nodeTitle">Primary 2</text>
+    <text x="850" y="384" text-anchor="middle" class="label nodeText">Reduced slot range</text>
+    <text x="850" y="408" text-anchor="middle" class="label nodeText">Shares load</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="1000" y="320" rx="22" ry="22" width="180" height="120" fill="url(#replicaFill)"/>
+    <text x="1090" y="358" text-anchor="middle" class="label nodeTitle">Replica 2</text>
+    <text x="1090" y="384" text-anchor="middle" class="label nodeText">Follows Primary 2</text>
+    <text x="1090" y="408" text-anchor="middle" class="label nodeText">Healthy sync</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="760" y="470" rx="22" ry="22" width="180" height="120" fill="url(#newPrimaryFill)"/>
+    <text x="850" y="508" text-anchor="middle" class="label nodeTitle">Primary 3</text>
+    <text x="850" y="534" text-anchor="middle" class="label nodeText">New shard</text>
+    <text x="850" y="558" text-anchor="middle" class="label nodeText">Receives moved slots</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="1000" y="470" rx="22" ry="22" width="180" height="120" fill="url(#newReplicaFill)"/>
+    <text x="1090" y="508" text-anchor="middle" class="label nodeTitle">Replica 3</text>
+    <text x="1090" y="534" text-anchor="middle" class="label nodeText">Follows Primary 3</text>
+    <text x="1090" y="558" text-anchor="middle" class="label nodeText">Restores redundancy</text>
+  </g>
+
+  <path d="M940 230 C965 230, 975 230, 1000 230" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+  <path d="M940 380 C965 380, 975 380, 1000 380" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+  <path d="M940 530 C965 530, 975 530, 1000 530" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+
+  <path d="M570 255 C650 255, 700 255, 760 225" fill="none" stroke="#64748b" stroke-width="6" marker-end="url(#arrowGray)"/>
+  <path d="M570 430 C655 430, 700 425, 760 380" fill="none" stroke="#64748b" stroke-width="6" marker-end="url(#arrowGray)"/>
+  <path d="M570 330 C680 360, 725 450, 760 520" fill="none" stroke="#059669" stroke-width="7" marker-end="url(#arrowGreen)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="365" y="620" rx="20" ry="20" width="550" height="78" fill="#ffffff"/>
+    <text x="640" y="646" text-anchor="middle" class="label section">Operational meaning</text>
+    <text x="640" y="664" text-anchor="middle" class="label small">Scale-out in Redis Cluster means adding a new primary and redistributing hash slots,</text>
+    <text x="640" y="681" text-anchor="middle" class="label small">not manually splitting files.</text>
+  </g>
+</svg>

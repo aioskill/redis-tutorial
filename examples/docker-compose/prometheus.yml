@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+scrape_configs:
+  - job_name: redis
+    scheme: https
+    metrics_path: /v2/redis
+    tls_config:
+      insecure_skip_verify: true
+    static_configs:
+      - targets:
+          - 192.168.123.11:8070
+          - 192.168.123.12:8070
+          - 192.168.123.13:8070
+          - 192.168.123.14:8070
+# Set the retention time for metrics (Valid units: y, w, d, h, m, s)
+# E.g., retain data for 30 days
+retention.time: 30d 
+
+# Optional: Set a maximum storage size (E.g., 50GB)
+retention.size: 50GB

@@ -1,0 +1,117 @@
+x-extra-hosts: &lab_extra_hosts
+  - "ca01:192.168.123.11"
+  - "ca01.einext.com:192.168.123.11"
+  - "ca02:192.168.123.12"
+  - "ca02.einext.com:192.168.123.12"
+  - "ca03:192.168.123.13"
+  - "ca03.einext.com:192.168.123.13"
+  - "ca04:192.168.123.14"
+  - "ca04.einext.com:192.168.123.14"
+
+services:
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: redisinsight
+    ports:
+      - "5540:5540"
+    volumes:
+      - redisinsight-data:/data
+    extra_hosts: *lab_extra_hosts
+    networks:
+      - redis-monitoring
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: redis-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
+      - prometheus-data:/prometheus
+    extra_hosts: *lab_extra_hosts
+    networks:
+      - redis-monitoring
+    depends_on:
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: redis-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    extra_hosts: *lab_extra_hosts
+    networks:
+      - redis-monitoring
+
+  grafana:
+    image: grafana/grafana-oss:11.1.0
+    container_name: redis-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    extra_hosts: *lab_extra_hosts
+    networks:
+      - redis-monitoring
+    depends_on:
+      - prometheus
+
+  directory-service:
+    image: osixia/openldap:1.5.0
+    container_name: directory-service
+    environment:
+      LDAP_ORGANISATION: "Redis Training Support Services"
+      LDAP_DOMAIN: "example.com"
+      LDAP_ADMIN_PASSWORD: "admin"
+    ports:
+      - "389:389"
+      - "636:636"
+    extra_hosts: *lab_extra_hosts
+    volumes:
+      - directory-service-data:/var/lib/ldap
+      - directory-service-config:/etc/ldap/slapd.d
+    networks:
+      - redis-monitoring
+
+  directory-admin-ui:
+    image: osixia/phpldapadmin:0.9.0
+    container_name: directory-admin-ui
+    environment:
+      PHPLDAPADMIN_HTTPS: "false"
+      PHPLDAPADMIN_LDAP_HOSTS: "directory-service"
+    ports:
+      - "6443:80"
+    extra_hosts: *lab_extra_hosts
+    depends_on:
+      - directory-service
+    networks:
+      - redis-monitoring
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  redisinsight-data:
+  directory-service-data:
+  directory-service-config:
+
+networks:
+  redis-monitoring:
+    driver: bridge

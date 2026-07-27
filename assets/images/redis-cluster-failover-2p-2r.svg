@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Redis Cluster High Availability Example</title>
+  <desc id="desc">A Redis cluster failover diagram showing one primary shard failing, its replica being promoted, and the remaining shard staying available.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="healthyPrimary" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+    <linearGradient id="failedPrimary" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="replica" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="promoted" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#059669"/>
+    </marker>
+    <style>
+      .label { font-family: Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 15px; fill: #475569; }
+      .nodeTitle { font-size: 22px; font-weight: 700; fill: #ffffff; }
+      .nodeText { font-size: 15px; fill: rgba(255,255,255,0.95); }
+      .section { font-size: 18px; font-weight: 700; fill: #334155; }
+      .small { font-size: 14px; fill: #475569; }
+      .alert { font-size: 16px; font-weight: 700; fill: #7f1d1d; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="760" fill="url(#bg)"/>
+
+  <text x="600" y="58" text-anchor="middle" class="label title">Redis Cluster High Availability</text>
+  <text x="600" y="88" text-anchor="middle" class="label subtitle">Primary 1 fails, Replica 1 is promoted, and Primary 2 continues serving traffic</text>
+
+  <text x="220" y="150" text-anchor="middle" class="label section">Before Failover</text>
+  <text x="980" y="150" text-anchor="middle" class="label section">After Failover</text>
+
+  <g filter="url(#shadow)">
+    <rect x="70" y="200" rx="24" ry="24" width="280" height="160" fill="url(#failedPrimary)"/>
+    <text x="210" y="246" text-anchor="middle" class="label nodeTitle">Primary 1</text>
+    <text x="210" y="278" text-anchor="middle" class="label nodeText">Shard A</text>
+    <text x="210" y="306" text-anchor="middle" class="label nodeText">Primary unavailable</text>
+    <text x="210" y="334" text-anchor="middle" class="label nodeText">Replica will take over</text>
+  </g>
+
+  <line x1="115" y1="225" x2="305" y2="345" stroke="#7f1d1d" stroke-width="10" stroke-linecap="round"/>
+  <line x1="305" y1="225" x2="115" y2="345" stroke="#7f1d1d" stroke-width="10" stroke-linecap="round"/>
+
+  <g filter="url(#shadow)">
+    <rect x="70" y="420" rx="24" ry="24" width="280" height="160" fill="url(#replica)"/>
+    <text x="210" y="466" text-anchor="middle" class="label nodeTitle">Replica 1</text>
+    <text x="210" y="498" text-anchor="middle" class="label nodeText">Was following Primary 1</text>
+    <text x="210" y="526" text-anchor="middle" class="label nodeText">Promotable standby</text>
+  </g>
+
+  <path d="M210 405 C210 390, 210 380, 210 370" fill="none" stroke="#059669" stroke-width="8" marker-end="url(#arrowGreen)"/>
+  <text x="244" y="392" class="label small">Promote</text>
+
+  <g filter="url(#shadow)">
+    <rect x="470" y="200" rx="24" ry="24" width="280" height="160" fill="url(#promoted)"/>
+    <text x="610" y="246" text-anchor="middle" class="label nodeTitle">Replica 1 Promoted</text>
+    <text x="610" y="278" text-anchor="middle" class="label nodeText">Now Primary for Shard A</text>
+    <text x="610" y="306" text-anchor="middle" class="label nodeText">Resumes traffic ownership</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="840" y="200" rx="24" ry="24" width="280" height="160" fill="url(#healthyPrimary)"/>
+    <text x="980" y="246" text-anchor="middle" class="label nodeTitle">Primary 2</text>
+    <text x="980" y="278" text-anchor="middle" class="label nodeText">Shard B</text>
+    <text x="980" y="306" text-anchor="middle" class="label nodeText">No failover required</text>
+    <text x="980" y="334" text-anchor="middle" class="label nodeText">Continues serving traffic</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="840" y="420" rx="24" ry="24" width="280" height="160" fill="url(#replica)"/>
+    <text x="980" y="466" text-anchor="middle" class="label nodeTitle">Replica 2</text>
+    <text x="980" y="498" text-anchor="middle" class="label nodeText">Still follows Primary 2</text>
+    <text x="980" y="526" text-anchor="middle" class="label nodeText">Redundancy remains intact</text>
+  </g>
+
+  <path d="M980 360 C980 380, 980 395, 980 410" fill="none" stroke="#059669" stroke-width="8" marker-end="url(#arrowGreen)"/>
+  <text x="1015" y="390" class="label small">Replication</text>
+
+  <text x="420" y="612" class="label alert">Failover outcome:</text>
+  <text x="580" y="612" class="label small">Shard A is restored by promoting Replica 1.</text>
+  <text x="368" y="640" class="label small">Add a replacement replica later to restore full redundancy.</text>
+
+  <g filter="url(#shadow)">
+    <rect x="330" y="668" rx="20" ry="20" width="540" height="56" fill="#ffffff"/>
+    <circle cx="370" cy="696" r="9" fill="#64748b"/>
+    <text x="390" y="702" class="label small">Failed primary</text>
+    <circle cx="530" cy="696" r="9" fill="#047857"/>
+    <text x="550" y="702" class="label small">Promoted replica</text>
+    <circle cx="735" cy="696" r="9" fill="#1d4ed8"/>
+    <text x="755" y="702" class="label small">Remaining replica</text>
+  </g>
+</svg>

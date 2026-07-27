@@ -1,0 +1,13 @@
+redis>=5.0.0
+# loading environment from .env file 
+dotenv
+# notebook environment
+jupyter
+# data processing
+pandas
+pyarrow
+# required RAG embedding
+openai
+# required for image search 
+matplotlib
+PILLOWdotenv

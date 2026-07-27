@@ -1,0 +1,94 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# All Vagrant configuration is done below. The "2" in Vagrant.configure
+# configures the configuration version (we support older styles for
+# backwards compatibility). Please don't change it unless you know what
+# you're doing.
+
+require 'yaml'
+cnf = YAML::load(File.open('manifest.yml'))
+
+instances = cnf['instances']
+box = cnf['box']
+box_version = cnf['box_version']
+provider = cnf['provider']
+name_prefix = cnf['name_prefix']
+domain = cnf['domain']
+subnet_prefix = cnf['subnet_prefix']
+host_ip_start = cnf['host_ip_start']
+storage_devices = cnf['storage_devices']
+disk_size = cnf['disk_size']
+memory = cnf['memory']
+cpus = cnf['cpus']
+path = cnf['path']
+user_private_network = cnf['private_network']
+username = cnf['username']
+bootstrap_script = cnf['bootstrap_script']
+network_interface=cnf['network_interface']
+ssh_info_public = true
+
+Vagrant.configure("2") do |config|
+
+  instances.times do |i|
+
+    node_id = "#{name_prefix}#{i+1}"
+
+    config.vm.synced_folder '.', '/vagrant', disabled: true
+
+    config.vm.define node_id do |node|
+      node.vm.boot_timeout = 600
+      node.vm.box = "#{box}"
+      node.vm.box_version = "#{box_version}" if box_version && !box_version.to_s.empty?
+      node.vm.hostname = "#{node_id}"
+      puts("Hostname: " + node.vm.hostname)
+
+      # node.vm.network "forwarded_port", guest: 80, host: 8000
+      node_ip = "#{subnet_prefix}#{host_ip_start.to_i + i}"
+
+      if user_private_network
+        puts "Using private network - #{node_ip}"
+        node.vm.network "private_network", ip: node_ip
+      elsif network_interface && !network_interface.to_s.empty?
+        puts "Using bridged network on #{network_interface} - #{node_ip}"
+        node.vm.network "public_network", ip: node_ip, bridge: network_interface
+      else
+        puts "Using public network interface"
+        node.vm.network "public_network", ip: node_ip
+      end
+
+      if provider.to_s == "virtualbox"
+        config.vm.provider :virtualbox do |v|
+          v.memory = "#{memory}"
+          v.cpus = "#{cpus}"
+        end
+      elsif provider.to_s == "libvirt"
+        config.vm.provider :libvirt do |v|
+          v.driver = ENV.fetch("LIBVIRT_DRIVER", "qemu")
+          v.qemu_use_session = false
+          v.uri = ENV.fetch("LIBVIRT_DEFAULT_URI", "qemu:///system")
+          v.system_uri = "qemu:///system"
+          v.memory = "#{memory}"
+          v.cpus = "#{cpus}"
+          v.graphics_type = "none"
+          v.qemu_use_agent = true
+          v.cpu_mode = "custom"
+          v.cpu_model = "qemu64"
+          v.machine_type = "pc"
+          v.machine_virtual_size = (disk_size.to_i / 1_073_741_824)
+          v.management_network_device = network_interface
+        end
+      else
+        config.vm.provider provider.to_sym do |v|
+          v.memory = "#{memory}"
+          v.cpus = "#{cpus}"
+        end
+      end
+      node.vm.provision "shell", inline: "hostname #{node.vm.hostname}.#{domain} && hostname > /etc/hostname"
+      node.vm.provision "shell" do |s|
+        s.path = bootstrap_script
+        s.args = [username, subnet_prefix, host_ip_start, name_prefix, domain, instances]
+      end
+    end
+  end
+end
